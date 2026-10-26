@@ -1,3 +1,14 @@
+## 0.0.18
+
+* FEAT: YkLog.init 改为异步 — YkLogDelegate 新增 `Future init()`，YkLog.init 返回 Future 并透传 delegate 初始化结果
+* FIX: barrel 补充导出 YkPayWidget、YkWebWidget（0.0.17 新增但未导出），并统一 export 排序
+* CHORE: 格式化 YkEmptyWidget、YkLoadingWidget（无功能变化）
+
+## 0.0.17
+
+* FEAT: add YkPayWidget — delegate 模式支付组件，泛型支持自定义支付类型
+* FEAT: add YkWebWidget — 基于 webview_flutter 封装的网页组件，自带顶部加载进度条，支持 YkWebViewConfig 全局配置（UA 定制、外部跳转拦截、进度条颜色）与 YkWebWidgetController（JS 通道注册、加载控制）
+
 ## 0.0.16
 
 * FEAT: add YkLogWriter, YkClickWidget, YkEmptyWidget, YkFutureWidget, YkLoadingWidget, YkTextWidget to barrel export

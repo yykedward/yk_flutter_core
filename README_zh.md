@@ -8,7 +8,7 @@ Flutter 核心工具库，提供文件管理、权限处理、动作路由、日
 
 ```yaml
 dependencies:
-  yk_flutter_core: ^0.0.15
+  yk_flutter_core: ^0.0.18
 ```
 
 ## 快速开始
@@ -17,7 +17,7 @@ dependencies:
 import 'package:yk_flutter_core/yk_flutter_core.dart';
 ```
 
-所有核心类通过 barrel 统一导出。UI 组件需单独导入。
+所有类通过 barrel 统一导出。
 
 ## 模块
 
@@ -64,15 +64,16 @@ YkActionManager.instance.onError = (error) async {
 
 ### YkLog
 
-委托模式日志，调试模式自动回退到 `dart:developer`。
+委托模式日志，调试模式自动回退到 `dart:developer`。`init` 为异步，delegate 可实现 `init()` 完成自身初始化。
 
 ```dart
 class MyLogger with YkLogDelegate {
+  Future init() async {}                // 可选的 delegate 初始化
   Future log(String msg) async => print(msg);
   Future error(String msg) async => print(msg);
 }
 
-YkLog.init(delegate: MyLogger());
+await YkLog.init(delegate: MyLogger());
 await YkLog.log(msg: 'App started');
 ```
 
@@ -126,16 +127,46 @@ DateTime.now().formatTime();               // DateTime → 格式化
 originalMap.deepCopy();                    // Map/List 深拷贝，其他类型返回原值
 ```
 
-### UI 组件
+### YkWebWidget
 
-组件不在 barrel 中，需单独导入：
+基于 webview_flutter 封装的网页组件，自带顶部加载进度条。
 
 ```dart
-import 'package:yk_flutter_core/src/widgets/yk_click_widget.dart';
-import 'package:yk_flutter_core/src/widgets/yk_future_widget.dart';
-import 'package:yk_flutter_core/src/widgets/yk_loading_widget.dart';
-import 'package:yk_flutter_core/src/widgets/yk_empty_widget.dart';
+// App 启动时全局配置一次
+YkWebViewConfig.instance
+  ..userAgentCallback = (ua) => '$ua ykApp'
+  ..externalNavigationCallback = (uri) => launchExternal(uri); // 支付宝等外部跳转
+
+final controller = YkWebWidgetController();
+controller.registerJsHandler('appBridge', (message, reply) async {
+  reply('window.onBridgeResult("ok")'); // 回调 H5
+});
+
+YkWebWidget(
+  url: 'https://example.com',
+  controller: controller,
+  onPageFinished: (url) {},
+);
+// controller.loadUrl(...) / reload() / evaluate(...) / goBack() 可在挂载后控制加载
 ```
+
+### YkPayWidget
+
+delegate 模式支付组件，泛型支持自定义支付类型。
+
+```dart
+class MyPayDelegate<T> with YkPayWidgetDelegate<T> {
+  Future init() async {}                                  // 初始化支付渠道
+  Widget getMainWidget() => OrderInfoWidget();
+  YkPayTypeWidgetDelegate getTypeWidget() => PayTypeListWidget();
+  Widget getBottomPay(Function() payCallBack) => PayButton(onTap: payCallBack);
+  Future createOrder(T type) async {}                     // 创建订单并发起支付
+}
+
+YkPayWidget(delegate: MyPayDelegate()); // 初始化期间展示 loading，可自定义 loadingWidget / errorWidget
+```
+
+### UI 组件
 
 | 组件 | 说明 |
 |------|------|
@@ -144,6 +175,8 @@ import 'package:yk_flutter_core/src/widgets/yk_empty_widget.dart';
 | `YkLoadingWidget` | 统一加载指示器，可选文本 |
 | `YkEmptyWidget` | 统一空状态组件，可选文本 |
 | `YkTextWidget` | Text 子类，支持自定义 fontFamily |
+| `YkWebWidget` | WebView 网页组件，自带进度条，支持 JS 通道与 UA 定制 |
+| `YkPayWidget<T>` | 支付组件，delegate 模式组装主内容、支付类型与支付按钮 |
 
 ## 架构
 
