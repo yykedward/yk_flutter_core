@@ -23,7 +23,8 @@ class YkDigLogUtilDelegate {
   final Future<void> Function() setup;
   final Future<bool> Function(String data) uploadCallBack;
   final Future<String> Function() saveDocumentPath;
-  final Future<String> Function(String event, String title, dynamic params)? handleData;
+  final Future<String> Function(String event, String title, dynamic params)?
+      handleData;
   final void Function(dynamic data)? logCallBack;
 
   const YkDigLogUtilDelegate({
@@ -45,6 +46,7 @@ class YkDigLogUtil {
   String _currentFileName = '';
   bool _isWriting = false;
   final List<String> _logQueue = [];
+  Future<void> _pendingLogEntries = Future<void>.value();
 
   static int maxFileSize = 1024 * 5;
 
@@ -64,11 +66,28 @@ class YkDigLogUtil {
     required String title,
     required dynamic params,
   }) {
-    instance._addLogEntry(event: event, title: title, params: params);
+    final entry =
+        instance._addLogEntry(event: event, title: title, params: params);
+    instance._pendingLogEntries =
+        instance._pendingLogEntries.then((_) => entry);
   }
 
   static Future<void> archiveAndUpload() async {
-    await instance._writer?.archiveAndUpload();
+    await instance._writer?.archiveAndUpload(
+      skipActiveFile: instance._isWriting,
+      waitForIdle: instance._waitForIdle,
+    );
+  }
+
+  Future<void> _waitForIdle() async {
+    await _pendingLogEntries;
+    await _processLogQueue();
+    while (_isWriting) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    while (_logQueue.isNotEmpty) {
+      await _processLogQueue();
+    }
   }
 
   Future<void> _addLogEntry({
@@ -79,7 +98,8 @@ class YkDigLogUtil {
     if (kIsWeb) {
       return;
     }
-    final logData = await _delegate?.handleData?.call(event, title, params) ?? '';
+    final logData =
+        await _delegate?.handleData?.call(event, title, params) ?? '';
 
     _logQueue.add(logData);
 
@@ -96,8 +116,8 @@ class YkDigLogUtil {
     if (_logQueue.isEmpty || _isWriting) return;
 
     _isWriting = true;
+    final entry = _logQueue.removeAt(0);
     try {
-      final entry = _logQueue.removeAt(0);
       await _writeLogToFile(entry);
     } finally {
       _isWriting = false;
@@ -109,7 +129,7 @@ class YkDigLogUtil {
 
   Future<void> _writeLogToFile(String logEntry) async {
     if (_currentFileName.isEmpty) {
-      _currentFileName = DateTime.now().millisecondsSinceEpoch.toString();
+      _currentFileName = DateTime.now().microsecondsSinceEpoch.toString();
     }
 
     final writer = _writer;
@@ -121,10 +141,17 @@ class YkDigLogUtil {
       return;
     }
 
-    final belowLimit = await writer.writeEntry(file, logEntry);
-    if (!belowLimit) {
-      await writer.rotateFile(file);
-      _currentFileName = '';
+    try {
+      await writer.writeEntry(file, logEntry);
+    } catch (_) {
+      _logQueue.insert(0, logEntry);
+      return;
+    }
+
+    if (await file.length() > maxFileSize) {
+      if (await writer.rotateFile(file)) {
+        _currentFileName = '';
+      }
     }
   }
 }

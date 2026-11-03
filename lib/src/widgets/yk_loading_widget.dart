@@ -13,8 +13,9 @@ class YkLoadingWidget extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Center(child: CircularProgressIndicator(color: YkCoreInfo.mainColor)),
-        (text.isNotEmpty) ? const SizedBox(height: 2) : const SizedBox(),
-        (text.isNotEmpty) ? YkTextWidget(text, style: TextStyle(color: YkCoreInfo.mainColor)) : Container(),
+        (text.isNotEmpty)
+            ? Container(margin: const EdgeInsets.only(top: 2), child: YkTextWidget(text, style: TextStyle(color: YkCoreInfo.mainColor)))
+            : Container(),
       ],
     );
   }

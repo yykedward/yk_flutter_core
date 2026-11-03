@@ -9,6 +9,7 @@ class YkLogWriter {
   final Future<bool> Function(String) uploadCallback;
   final void Function(dynamic)? logCallback;
   final int maxFileSize;
+  bool _uploadingFile = false;
 
   YkLogWriter({
     required this.saveDocumentPath,
@@ -36,63 +37,85 @@ class YkLogWriter {
     }
   }
 
-  Future<bool> writeEntry(File file, String entry) async {
+  Future<void> writeEntry(File file, String entry) async {
     try {
       await file.writeAsString('$entry\n', mode: FileMode.append);
-      return await file.length() <= maxFileSize;
     } catch (e) {
       logCallback?.call('写入日志失败: $e');
+      rethrow;
+    }
+  }
+
+  Future<bool> rotateFile(File file) async {
+    try {
+      final newPath = file.path.replaceAll(logExtension, archivedExtension);
+      await file.rename(newPath);
+      return true;
+    } catch (e) {
+      logCallback?.call('归档文件失败: $e');
       return false;
     }
   }
 
-  Future<void> rotateFile(File file) async {
+  Future<void> archiveAndUpload({
+    bool skipActiveFile = false,
+    Future<void> Function()? waitForIdle,
+  }) async {
+    if (_uploadingFile) return;
+
+    // Lock the entire scan before the first await, not individual uploads.
+    _uploadingFile = true;
     try {
-      if (await file.exists()) {
-        final newPath = file.path.replaceAll(logExtension, archivedExtension);
-        await file.rename(newPath);
-        await _uploadFile(File(newPath));
+      await waitForIdle?.call();
+      final dir = await _getLogDirectory();
+      final files = await dir.list().toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+
+      for (final file in files) {
+        try {
+          final path = file.path;
+          if (path.endsWith(uploadedExtension)) {
+            await file.delete();
+          } else if (path.endsWith(logExtension)) {
+            // The writer owns the active file until its write/rotation finishes.
+            if (skipActiveFile) continue;
+            final newPath = path.replaceAll(logExtension, archivedExtension);
+            final archivedFile = await File(path).rename(newPath);
+            await _uploadFile(archivedFile);
+          } else if (path.endsWith(archivedExtension)) {
+            await _uploadFile(File(path));
+          }
+        } on FileSystemException catch (e) {
+          // Cache files may disappear between listing and accessing them.
+          // Continue with the remaining files; failed uploads stay retryable.
+          logCallback?.call('处理日志文件失败: $e');
+        }
       }
     } catch (e) {
-      logCallback?.call('归档文件失败: $e');
+      // A later scan can retry if the cache directory is unavailable.
+      logCallback?.call('扫描日志文件失败: $e');
+    } finally {
+      _uploadingFile = false;
     }
   }
 
-  Future<void> archiveAndUpload() async {
-    final dir = await _getLogDirectory();
-    final files = dir.listSync();
-
-    for (final file in files) {
-      final path = file.path;
-      if (path.endsWith(uploadedExtension)) {
-        await file.delete();
-        continue;
-      }
-
-      if (path.endsWith(logExtension)) {
-        final newPath = path.replaceAll(logExtension, archivedExtension);
-        final archivedFile = await File(path).rename(newPath);
-        await _uploadFile(archivedFile);
-      } else if (path.endsWith(archivedExtension)) {
-        await _uploadFile(File(path));
-      }
-    }
-  }
-
-  Future<void> _uploadFile(File file) async {
-    if (!await file.exists()) return;
-
+  Future<bool> _uploadFile(File file) async {
     try {
       final content = await file.readAsString();
       logCallback?.call(content);
 
       final success = await uploadCallback(content);
       if (success) {
-        final newPath = file.path.replaceAll(archivedExtension, uploadedExtension);
+        // Do not rely on exists(): the file can disappear before rename().
+        final newPath =
+            file.path.replaceAll(archivedExtension, uploadedExtension);
         await file.rename(newPath);
       }
+      return success;
     } catch (e) {
+      // Keep the archive for retry on upload or acknowledgement failure.
       logCallback?.call('上传失败: $e');
+      return false;
     }
   }
 }

@@ -79,13 +79,18 @@ await YkLog.log(msg: 'App started');
 
 ### YkDigLogUtil
 
-持久化日志，支持文件轮转（默认 5KB）、归档和上传。
+持久化日志，支持文件轮转（默认 5KB）、归档和上传。`archiveAndUpload()` 会等待待处理日志写入完成，并串行处理归档文件；上传回调返回 false 或抛出异常时，归档会保留供下次重试。
 
 ```dart
 await YkDigLogUtil.setup(delegate: YkDigLogUtilDelegate(
   setup: () async {},
-  uploadCallBack: (data) async => true,
-  saveDocumentPath: () async => '/logs',
+  handleData: (event, title, params) async => '$title: $params',
+  uploadCallBack: (data) async {
+    // 上传成功返回 true；返回 false 或抛出异常会保留归档。
+    return true;
+  },
+  // 路径需以路径分隔符结尾。
+  saveDocumentPath: () async => '/logs/',
 ));
 
 YkDigLogUtil.addLog(event: 'click', title: 'Button', params: {'id': 1});
