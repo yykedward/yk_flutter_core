@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yk_flutter_core/src/services/yk_dig_log_util.dart';
-import 'package:yk_flutter_core/src/services/yk_log_writer.dart';
 
 void main() {
   late Directory directory;
