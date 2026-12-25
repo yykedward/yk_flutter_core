@@ -1,3 +1,7 @@
+## 0.0.21
+
+* FIX: 放宽 device_info_plus 约束（^9.0.2 → '>=9.0.2 <14.0.0'），解决与其他依赖 win32 ^6 的插件（如 flutter_ume_kit_console_plus 5.3 引入的 share_plus ^13）的版本冲突
+
 ## 0.0.20
 
 * FIX: YkDigLogUtil 串行扫描和上传日志，避免并发重复上传；上传或文件操作异常后保留归档并允许后续重试
