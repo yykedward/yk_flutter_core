@@ -1,3 +1,10 @@
+## 0.0.22
+
+* FEAT: add YkFileCacheManager — 基于 URL 的文件缓存，命中临时目录 `file_cache/` 直接读取，未命中通过 http 下载后落盘；提供 `getFileData` / `cachePath` / `getCacheDirPath`，并通过 barrel 公开导出
+* FIX: YkFileCacheManager 增加错误处理 — 下载失败、状态码非 200、Web 平台均返回 null 并通过 `YkLog.error` 记录；修复写文件未 await 的问题
+* REFACTOR: YkFileManager、YkPermissionManager 从 `src/services/` 移至 `src/managers/`（barrel 导出路径同步更新，对外 API 不变）
+* CHORE: 收紧 http 约束（`any` → `^0.13.6`）
+
 ## 0.0.21
 
 * FIX: 放宽 device_info_plus 约束（^9.0.2 → '>=9.0.2 <14.0.0'），解决与其他依赖 win32 ^6 的插件（如 flutter_ume_kit_console_plus 5.3 引入的 share_plus ^13）的版本冲突

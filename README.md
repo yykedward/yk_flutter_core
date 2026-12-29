@@ -8,7 +8,7 @@ Flutter 核心工具库，提供文件管理、权限处理、动作路由、日
 
 ```yaml
 dependencies:
-  yk_flutter_core: ^0.0.18
+  yk_flutter_core: ^0.0.22
 ```
 
 ## 快速开始
@@ -30,6 +30,16 @@ await YkFileManager.save(bytes: data, filePath: '/path/to/file');
 final bytes = await YkFileManager.getData(path: '/path/to/file');
 final exists = await YkFileManager.exists(path: '/path/to/file');
 await YkFileManager.deleteFile(path: '/path/to/file');
+```
+
+### YkFileCacheManager
+
+基于 URL 的文件缓存。文件缓存在临时目录下的 `file_cache/`，命中则直接读取，未命中则通过 http 下载后落盘并返回。下载失败或状态码非 200 时通过 `YkLog.error` 记录并返回 null；Web 平台直接返回 null。
+
+```dart
+final cache = YkFileCacheManager.getInstance();
+final bytes = await cache.getFileData('https://example.com/anim.svga'); // 失败为 null
+final path = await cache.cachePath('https://example.com/anim.svga'); // 本地缓存路径
 ```
 
 ### YkPermission
@@ -189,8 +199,8 @@ YkPayWidget(delegate: MyPayDelegate()); // 初始化期间展示 loading，可�
 lib/
 ├── yk_flutter_core.dart          ← barrel
 └── src/
-    ├── managers/   YkActionManager, YkNotificationCenter
-    ├── services/   YkFileManager, YkPermission, YkDigLogUtil, YkLogWriter
+    ├── managers/   YkActionManager, YkNotificationCenter, YkFileManager, YkFileCacheManager, YkPermissionManager
+    ├── services/   YkDigLogUtil, YkLogWriter
     ├── logging/    YkLog
     ├── core/       YkCoreInfo, YkState
     ├── extensions/ YkCoreExtension
