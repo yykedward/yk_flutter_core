@@ -17,6 +17,7 @@ dependencies:
   permission_handler: ^11.0.1
   intl: ^0.20.3
   webview_flutter: ^4.4.2
+  http: any
 
 dev_dependencies:
   flutter_test:
